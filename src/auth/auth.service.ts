@@ -5,6 +5,7 @@ import { Model } from 'mongoose';
 import { User, UserDocument } from './schemas/user.schema';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
+import { LoginDto } from 'src/dto/login.dto';
 
 @Injectable()
 export class AuthService {
@@ -43,9 +44,44 @@ export class AuthService {
     };
   }
 
+  async login(loginDto: LoginDto): Promise<any> {
+    const { email, password } = loginDto;
+
+    // 1. Check if email already exists in MongoDB
+    const user = await this.userModel.findOne({ email });
+    if (!user) {
+      throw new ConflictException('Invalid credentials!');
+    }
+
+    const isPasswordValid = await this.validatePassword(
+      password,
+      user.password,
+    );
+    if (isPasswordValid) {
+      // Generate JWT token for the user payload
+      const token = this.generateToken(user._id.toString(), user.email);
+
+      return {
+        user,
+        token, // Return token so the controller can write it to the cookie
+      };
+    } else {
+      throw new ConflictException('Invalid credentials');
+    }
+  }
+
   // Token signing helper method
   private generateToken(userId: string, email: string): string {
-    const payload = { sub: userId, email };
+    const payload = { _id: userId, email };
+    // const secret = process.env.JWT_SECRET || 'DEV@Tinder$790';
+
     return this.jwtService.sign(payload);
+  }
+
+  private validatePassword(
+    plainPassword: string,
+    hashedPassword: string,
+  ): Promise<boolean> {
+    return bcrypt.compare(plainPassword, hashedPassword);
   }
 }
