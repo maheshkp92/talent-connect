@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { SignupDto } from '../dto/signup.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { User, UserDocument } from './schemas/user.schema';
+import { User, UserDocument, UserType } from './schemas/user.schema';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { LoginDto } from 'src/dto/login.dto';
@@ -15,7 +15,7 @@ export class AuthService {
   ) {}
 
   async signup(signupDto: SignupDto): Promise<any> {
-    const { firstName, lastName, email, password } = signupDto;
+    const { firstName, lastName, email, password, userType } = signupDto;
 
     // 1. Check if email already exists in MongoDB
     const userExists = await this.userModel.findOne({ email });
@@ -31,12 +31,17 @@ export class AuthService {
       lastName,
       email,
       password: hashedPassword,
+      userType,
     });
     const savedUser = await createdUser.save();
     // const { password, ...userWithoutPassword } = userObject;
 
     // Generate JWT token for the user payload
-    const token = this.generateToken(savedUser._id.toString(), savedUser.email);
+    const token = this.generateToken(
+      savedUser._id.toString(),
+      savedUser.email,
+      savedUser.userType,
+    );
 
     return {
       user: savedUser,
@@ -59,7 +64,11 @@ export class AuthService {
     );
     if (isPasswordValid) {
       // Generate JWT token for the user payload
-      const token = this.generateToken(user._id.toString(), user.email);
+      const token = this.generateToken(
+        user._id.toString(),
+        user.email,
+        user.userType,
+      );
 
       return {
         user,
@@ -71,9 +80,12 @@ export class AuthService {
   }
 
   // Token signing helper method
-  private generateToken(userId: string, email: string): string {
-    const payload = { _id: userId, email };
-    // const secret = process.env.JWT_SECRET || 'DEV@Tinder$790';
+  private generateToken(
+    userId: string,
+    email: string,
+    userType: UserType,
+  ): string {
+    const payload = { _id: userId, email, userType };
 
     return this.jwtService.sign(payload);
   }
