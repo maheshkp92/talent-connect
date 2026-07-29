@@ -1,16 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { JwtService } from '@nestjs/jwt';
 import { User, UserDocument } from 'src/auth/schemas/user.schema';
 import { EditProfileDto } from 'src/dto/editProfile.dto';
 
 @Injectable()
 export class ProfileService {
-  constructor(
-    @InjectModel(User.name) private userModel: Model<UserDocument>,
-    private jwtService: JwtService,
-  ) {}
+  constructor(@InjectModel(User.name) private userModel: Model<UserDocument>) {}
 
   async edit(userId: string, editProfileDto: EditProfileDto): Promise<any> {
     const updatedUser = await this.userModel

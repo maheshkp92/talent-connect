@@ -6,6 +6,7 @@ import { User, UserDocument, UserType } from './schemas/user.schema';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { LoginDto } from 'src/dto/login.dto';
+import { AuthResponseDto } from 'src/dto/auth-response.dto';
 
 @Injectable()
 export class AuthService {
@@ -14,7 +15,7 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async signup(signupDto: SignupDto): Promise<any> {
+  async signup(signupDto: SignupDto): Promise<AuthResponseDto> {
     const { firstName, lastName, email, password, userType } = signupDto;
 
     // 1. Check if email already exists in MongoDB
@@ -49,7 +50,7 @@ export class AuthService {
     };
   }
 
-  async login(loginDto: LoginDto): Promise<any> {
+  async login(loginDto: LoginDto): Promise<AuthResponseDto> {
     const { email, password } = loginDto;
 
     // 1. Check if email already exists in MongoDB

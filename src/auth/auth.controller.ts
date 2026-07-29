@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Post, Res } from '@nestjs/common';
+import { Body, Controller, Post, Res } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { SignupDto } from '../dto/signup.dto';
 import express from 'express';
 import { LoginDto } from 'src/dto/login.dto';
+import { UserDocument } from './schemas/user.schema';
 
 @Controller('/auth')
 export class AuthController {
@@ -12,7 +13,7 @@ export class AuthController {
   async signup(
     @Body() signupDto: SignupDto,
     @Res({ passthrough: true }) response: express.Response,
-  ): Promise<any> {
+  ): Promise<{ message: string; data: UserDocument }> {
     const { user, token } = await this.authService.signup(signupDto);
 
     // Set token inside an HTTP-only secure cookie
@@ -33,7 +34,7 @@ export class AuthController {
   async login(
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) response: express.Response,
-  ): Promise<any> {
+  ): Promise<UserDocument> {
     const { user, token } = await this.authService.login(loginDto);
 
     // Set token inside an HTTP-only secure cookie
