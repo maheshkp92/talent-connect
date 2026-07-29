@@ -124,4 +124,127 @@ export class RequestService {
       request: updatedRequest,
     };
   }
+
+  async getIncomingRequests(mentorId: string) {
+    // Finds pending requests for this mentor and populates basic details of the sender (mentee)
+    const incomingRequests = await this.requestModel
+      .find({
+        mentorId: new Types.ObjectId(mentorId),
+        status: RequestStatus.PENDING,
+      })
+      .populate('menteeId', 'firstName lastName email menteeInterests') // Pulls specific fields from the User collection
+      .sort({ createdAt: -1 }); // Shows newest requests first
+
+    return incomingRequests;
+  }
+
+  async getConnections(user: any) {
+    const userId = new Types.ObjectId(user._id);
+    let query = { status: RequestStatus.ACCEPTED };
+    let populateField = '';
+
+    // Dynamically adjust query filter and population target based on the active role
+    if (user.userType === UserType.MENTOR) {
+      query['mentorId'] = userId;
+      populateField = 'menteeId'; // Mentor wants to see who their Mentees are
+    } else if (user.userType === UserType.MENTEE) {
+      query['menteeId'] = userId;
+      populateField = 'mentorId'; // Mentee wants to see who their Mentors are
+    } else {
+      // Admin accounts fallback to finding any matches associated with their ID
+      query['$or'] = [{ mentorId: userId }, { menteeId: userId }];
+      populateField = 'mentorId menteeId';
+    }
+
+    const connections = await this.requestModel
+      .find(query)
+      .populate(
+        populateField,
+        'firstName lastName email mentorSkills menteeInterests userType',
+      )
+      .sort({ updatedAt: -1 }); // Newest connections first
+
+    return connections;
+  }
+
+  async getSuggestedMentors(mentee: any) {
+    if (mentee.userType !== UserType.MENTEE) {
+      throw new BadRequestException(
+        'Only mentees can receive mentor suggestions.',
+      );
+    }
+
+    const interests = mentee.menteeInterests || [];
+    if (interests.length === 0) {
+      return {
+        message:
+          'No interests configured. Update your profile interests to get tailored suggestions.',
+        count: 0,
+        mentors: [],
+      };
+    }
+
+    const targetSkills = interests.map((interest) => interest.skillName);
+    const skillRegexes = targetSkills.map(
+      (skill) => new RegExp(`^${skill}$`, 'i'),
+    );
+
+    // UPGRADE 1: Find all mentors this mentee has already interacted with (pending, accepted, or rejected)
+    const existingRequests = await this.requestModel
+      .find({
+        menteeId: new Types.ObjectId(mentee._id),
+      })
+      .select('mentorId');
+
+    const interactedMentorIds = existingRequests.map((req) =>
+      req.mentorId.toString(),
+    );
+
+    // Add the mentee's own ID to the exclusion list just in case
+    interactedMentorIds.push(mentee._id.toString());
+
+    // UPGRADE 2: Query matching mentors while explicitly excluding interacted profiles
+    const suggestedMentors = await this.userModel
+      .find({
+        userType: UserType.MENTOR,
+        'mentorSkills.skillName': { $in: skillRegexes },
+        _id: { $nin: interactedMentorIds.map((id) => new Types.ObjectId(id)) }, // Excludes matching rows
+      })
+      .select('-password');
+
+    // UPGRADE 3: Sort the matching mentors by their highest years of experience within the target matching skills
+    const sortedMentors = suggestedMentors.sort((a, b) => {
+      // Find max experience in matching skills for Mentor A
+      const maxExpA = Math.max(
+        ...(a.mentorSkills || [])
+          .filter((s) =>
+            targetSkills.some((t) =>
+              new RegExp(`^${t}$`, 'i').test(s.skillName),
+            ),
+          )
+          .map((s) => s.yearsOfExperience || 0),
+        0,
+      );
+
+      // Find max experience in matching skills for Mentor B
+      const maxExpB = Math.max(
+        ...(b.mentorSkills || [])
+          .filter((s) =>
+            targetSkills.some((t) =>
+              new RegExp(`^${t}$`, 'i').test(s.skillName),
+            ),
+          )
+          .map((s) => s.yearsOfExperience || 0),
+        0,
+      );
+
+      return maxExpB - maxExpA; // Descending order: highest experience first
+    });
+
+    return {
+      matchCriteria: targetSkills,
+      count: sortedMentors.length,
+      mentors: sortedMentors,
+    };
+  }
 }
