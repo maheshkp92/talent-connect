@@ -66,4 +66,8 @@ export class EditProfileDto {
   @IsString()
   @IsOptional()
   bio!: string;
+
+  @IsString()
+  @IsOptional()
+  photoUrl!: string;
 }

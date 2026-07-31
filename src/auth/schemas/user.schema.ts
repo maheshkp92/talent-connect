@@ -85,6 +85,9 @@ export class User {
 
   @Prop({ type: String, trim: true })
   bio?: string; // Summary of professional background or aspirations
+
+  @Prop({ type: String, trim: true })
+  photoUrl?: string; // User Profile Image URL
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
