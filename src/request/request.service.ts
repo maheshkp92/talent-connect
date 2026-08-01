@@ -160,7 +160,7 @@ export class RequestService {
       .find(query)
       .populate(
         populateField,
-        'firstName lastName email mentorSkills menteeInterests userType',
+        'firstName lastName email mentorSkills menteeInterests userType photoUrl bio industries',
       )
       .sort({ updatedAt: -1 }); // Newest connections first
 
